@@ -24,6 +24,7 @@ interface ClipboardRecord {
   created_at: string;
   is_api_key?: boolean;
   user_api_key?: boolean;
+  is_pinned?: boolean;
   key_preview?: string;
   guessed_service?: string | null;
   label?: ApiKeyLabel | null;
@@ -47,6 +48,7 @@ interface ClipboardState {
   loadRecords: (append?: boolean) => Promise<void>;
   updateRecordLabel: (id: string, label: ApiKeyLabel) => void;
   deleteRecord: (id: string) => Promise<void>;
+  toggleRecordPinned: (id: string, currentPinned: boolean) => Promise<void>;
   pasteRecord: (record: ClipboardRecord) => Promise<void>;
   getRecordContent: (record: ClipboardRecord) => Promise<string>;
   getThumbnail: (record: Pick<ClipboardRecord, "id" | "content">) => Promise<string>;
@@ -185,6 +187,32 @@ export const useClipboardStore = create<ClipboardState>((set, get) => ({
       });
     } catch (e) {
       console.error("Failed to delete record:", e);
+    }
+  },
+
+  toggleRecordPinned: async (id: string, currentPinned: boolean) => {
+    try {
+      const nextPinned = !currentPinned;
+      await invoke("set_record_pinned", { id, value: nextPinned });
+      
+      // Update record in local state and resort records to put pinned on top, then by created_at DESC
+      const updatedRecords = get().records.map((r) => 
+        r.id === id ? { ...r, is_pinned: nextPinned } : r
+      );
+      
+      // Sorting: pinned items first (is_pinned === true), then by created_at DESC
+      updatedRecords.sort((a, b) => {
+        const pinA = a.is_pinned ? 1 : 0;
+        const pinB = b.is_pinned ? 1 : 0;
+        if (pinA !== pinB) {
+          return pinB - pinA; // true (1) before false (0)
+        }
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+
+      set({ records: updatedRecords });
+    } catch (e) {
+      console.error("Failed to toggle record pinned:", e);
     }
   },
 

@@ -297,7 +297,7 @@
 }
 
 .clipboard-card-body.is-collapsed {
-  max-height: calc(1.5em * 4);
+  max-height: calc(1.5em * 3);
 }
 
 .clipboard-card-body.is-collapsed::after {

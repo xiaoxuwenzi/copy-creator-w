@@ -207,6 +207,7 @@ pub fn run() {
             db::mark_toast_shown,
             db::is_toast_shown,
             db::set_user_api_key,
+            db::set_record_pinned,
             toggle_always_on_top,
         ])
         .run(tauri::generate_context!())

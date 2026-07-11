@@ -8,7 +8,7 @@ import ApiKeyLabelPanel from "./ApiKeyLabelPanel";
 import { useClipboardStore } from "../../stores/clipboardStore";
 
 const COLLAPSE_TEXT_LENGTH = 160;
-const COLLAPSE_LINE_COUNT = 4;
+const COLLAPSE_LINE_COUNT = 3;
 
 interface ClipboardCardProps {
   record: ClipboardRecord;
@@ -38,6 +38,7 @@ function ClipboardCardInner({
   const ctxRef = useRef<HTMLDivElement>(null);
   const loadRecords = useClipboardStore((s) => s.loadRecords);
   const getRecordContent = useClipboardStore((s) => s.getRecordContent);
+  const toggleRecordPinned = useClipboardStore((s) => s.toggleRecordPinned);
   const displayContent = fullContent ?? record.content;
   const textLineCount = displayContent.split(/\r\n|\r|\n/).length;
   const canToggleText =
@@ -76,6 +77,14 @@ function ClipboardCardInner({
       onDelete(record.id);
     },
     [onDelete, record.id],
+  );
+
+  const handleTogglePin = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      toggleRecordPinned(record.id, Boolean(record.is_pinned));
+    },
+    [toggleRecordPinned, record.id, record.is_pinned],
   );
 
   const handleToggleText = useCallback(async (e: React.MouseEvent) => {
@@ -228,6 +237,14 @@ function ClipboardCardInner({
                 <span>{loadingFullContent ? "加载" : isTextExpanded ? "收起" : "展开"}</span>
               </button>
             )}
+            <button 
+              className={`card-pin-btn ${record.is_pinned ? "pinned" : ""}`} 
+              onClick={handleTogglePin}
+              title={record.is_pinned ? "\u53d6\u6d88\u7f6e\u9876" : "\u7f6e\u9876"}
+              type="button"
+            >
+              {Icons.pin}
+            </button>
             <button className="card-delete-btn" onClick={handleDelete}>
               {Icons.delete}
             </button>

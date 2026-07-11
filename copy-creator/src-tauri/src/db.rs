@@ -116,6 +116,7 @@ fn clipboard_record_json(
     source_app: String,
     created_at: String,
     user_api_key: i64,
+    is_pinned: i64,
 ) -> serde_json::Value {
     let (list_content, content_length, content_truncated) = if rec_type == "text" {
         make_content_preview(&content)
@@ -137,6 +138,7 @@ fn clipboard_record_json(
         "source_app": source_app,
         "created_at": created_at,
         "user_api_key": user_api_key,
+        "is_pinned": is_pinned,
     })
 }
 
@@ -224,7 +226,8 @@ pub fn init_db(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             content TEXT NOT NULL,
             source_app TEXT DEFAULT '',
             created_at TEXT NOT NULL,
-            user_api_key INTEGER DEFAULT 0
+            user_api_key INTEGER DEFAULT 0,
+            is_pinned INTEGER DEFAULT 0
         );
 
         CREATE INDEX IF NOT EXISTS idx_clipboard_created_at
@@ -338,6 +341,10 @@ pub fn init_db(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         "ALTER TABLE clipboard_records ADD COLUMN user_api_key INTEGER DEFAULT 0",
         [],
     ).ok();
+    conn.execute(
+        "ALTER TABLE clipboard_records ADD COLUMN is_pinned INTEGER DEFAULT 0",
+        [],
+    ).ok();
 
     app.manage(DbState {
         conn: Mutex::new(conn),
@@ -448,8 +455,8 @@ pub fn get_clipboard_records(
     if let Some(q) = search {
         let escaped = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
         let sql = format!(
-            "SELECT id, type, content, source_app, created_at, user_api_key FROM clipboard_records
-             WHERE content LIKE '%' || ?1 || '%' ESCAPE '\\' {} ORDER BY created_at DESC LIMIT ?2 OFFSET ?3",
+            "SELECT id, type, content, source_app, created_at, user_api_key, is_pinned FROM clipboard_records
+             WHERE content LIKE '%' || ?1 || '%' ESCAPE '\\' {} ORDER BY is_pinned DESC, created_at DESC LIMIT ?2 OFFSET ?3",
             cat_filter.1
         );
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
@@ -462,6 +469,7 @@ pub fn get_clipboard_records(
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, i64>(5)?,
+                    row.get::<_, i64>(6)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
@@ -470,8 +478,8 @@ pub fn get_clipboard_records(
         }
     } else {
         let sql = format!(
-            "SELECT id, type, content, source_app, created_at, user_api_key FROM clipboard_records
-             {} ORDER BY created_at DESC LIMIT ?1 OFFSET ?2",
+            "SELECT id, type, content, source_app, created_at, user_api_key, is_pinned FROM clipboard_records
+             {} ORDER BY is_pinned DESC, created_at DESC LIMIT ?1 OFFSET ?2",
             cat_filter.0
         );
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
@@ -484,6 +492,7 @@ pub fn get_clipboard_records(
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, i64>(5)?,
+                    row.get::<_, i64>(6)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
@@ -526,6 +535,7 @@ pub fn get_clipboard_records(
         .into_iter()
         .map(|rec| {
             let rec_type = rec["type"].as_str().unwrap_or("").to_string();
+            let is_pinned = rec["is_pinned"].as_i64().unwrap_or(0) != 0;
             let content = rec["content"].as_str().unwrap_or("").to_string();
             let user_key = rec["user_api_key"].as_i64().unwrap_or(0) != 0;
             let (is_key, key_preview_val, guess_val, label_val) =
@@ -552,6 +562,7 @@ pub fn get_clipboard_records(
                 map.insert("key_preview".to_string(), key_preview_val);
                 map.insert("guessed_service".to_string(), guess_val);
                 map.insert("label".to_string(), label_val);
+                map.insert("is_pinned".to_string(), serde_json::Value::Bool(is_pinned));
             }
             obj
         })
@@ -1273,6 +1284,19 @@ pub fn set_user_api_key(app: AppHandle, id: String, value: bool) -> Result<(), S
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute(
         "UPDATE clipboard_records SET user_api_key = ?1 WHERE id = ?2",
+        params![value as i64, id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+
+#[tauri::command]
+pub fn set_record_pinned(app: AppHandle, id: String, value: bool) -> Result<(), String> {
+    let state = app.state::<DbState>();
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE clipboard_records SET is_pinned = ?1 WHERE id = ?2",
         params![value as i64, id],
     )
     .map_err(|e| e.to_string())?;

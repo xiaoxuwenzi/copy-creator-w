@@ -117,6 +117,16 @@ function App() {
     }
   };
 
+  const handleScrollToTop = () => {
+    const list = document.querySelector(".clipboard-list") || 
+                 document.querySelector(".panel-window-body") ||
+                 document.querySelector(".phrases-list-container") || // for phrase page
+                 document.querySelector(".translation-history-list");
+    if (list) {
+      list.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   const panelInfo = activePanel !== "settings" ? PANEL_MAP[activePanel] : null;
   const isSettingsPanel = activePanel === "settings";
 
@@ -154,6 +164,14 @@ function App() {
         </div>
 
         <div className="sidebar-footer">
+          <button
+            className="sidebar-footer-item"
+            onClick={handleScrollToTop}
+            title="回到顶部"
+          >
+            <span className="sidebar-footer-icon">{Icons.scrollUp}</span>
+            <span className="sidebar-footer-label">回到顶部</span>
+          </button>
           <button
             className={`sidebar-footer-item ${isSettingsPanel ? "active" : ""}`}
             onClick={handleSettingsClick}

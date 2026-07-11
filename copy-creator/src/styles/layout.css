@@ -267,7 +267,7 @@
   border-top: 0.5px solid var(--sidebar-border);
   margin-bottom: 0;
   position: relative;
-  top: -14px;
+  top: 0;
 }
 
 .sidebar-footer-item {
